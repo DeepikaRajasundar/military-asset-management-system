@@ -6,23 +6,23 @@ const Log = require('../models/Log');
 const auth = require('../middlewares/auth');
 const role = require('../middlewares/role');
 
-// POST /api/purchases
+// ✅ Test Route
 router.get('/test', (req, res) => {
-    res.send("Purchase route working ");
+    res.send("Purchase route working");
 });
 
+// ✅ Add Purchase (Admin & Logistics only)
 router.post('/', auth, role(['admin', 'logistics']), async (req, res) => {
     const { assetType, quantity } = req.body;
     const baseId = req.user.baseId;
 
     try {
-        //  Save the purchase record
+        // Save purchase record
         const purchase = new Purchase({ baseId, assetType, quantity });
         await purchase.save();
 
-        //  Update inventory for this base & asset
+        // Update inventory
         const inventory = await Inventory.findOne({ baseId, assetType });
-
         if (inventory) {
             inventory.purchases += quantity;
             inventory.closingBalance += quantity;
@@ -30,7 +30,7 @@ router.post('/', auth, role(['admin', 'logistics']), async (req, res) => {
         } else {
             await Inventory.create({
                 baseId,
-                assetType, //  not assetId
+                assetType,
                 purchases: quantity,
                 closingBalance: quantity
             });
@@ -46,6 +46,33 @@ router.post('/', auth, role(['admin', 'logistics']), async (req, res) => {
         res.status(201).json({ message: 'Purchase recorded successfully' });
     } catch (err) {
         res.status(500).json({ message: 'Purchase failed', error: err.message });
+    }
+});
+
+// ✅ NEW: Get Summary of Purchases for Sidebar/Stats
+router.get('/summary', auth, async (req, res) => {
+    try {
+        const baseId = req.user.baseId;
+        const purchases = await Purchase.aggregate([
+            { $match: { baseId } },
+            {
+                $group: {
+                    _id: "$assetType",
+                    totalQuantity: { $sum: "$quantity" },
+                    count: { $sum: 1 }
+                }
+            }
+        ]);
+
+        res.json({
+            summary: purchases.map(p => ({
+                assetType: p._id,
+                totalQuantity: p.totalQuantity,
+                transactions: p.count
+            }))
+        });
+    } catch (err) {
+        res.status(500).json({ message: 'Error fetching summary', error: err.message });
     }
 });
 

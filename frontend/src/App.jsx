@@ -9,6 +9,8 @@ import Navbar from './components/Navbar';
 import PrivateRoute from './components/PrivateRoute';
 import jwtDecode from 'jwt-decode';
 import Logs from './pages/Logs';
+import Register from './pages/Register';
+import Layout from './components/Layout';
 
 const App = () => {
   const location = useLocation();
@@ -27,7 +29,7 @@ const App = () => {
     }
   }, [isLoggedIn]);
 
-  const hideNavbarPaths = ['/', '/login'];
+  const hideNavbarPaths = ['/', '/login', '/register'];
   const shouldShowNavbar = isLoggedIn && !hideNavbarPaths.includes(location.pathname);
 
   return (
@@ -45,15 +47,49 @@ const App = () => {
       <Routes>
         <Route path="/" element={<Navigate to="/login" />} />
         <Route path="/login" element={<Login onLogin={() => setIsLoggedIn(true)} />} />
+        <Route path="/register" element={<Register />} />
 
-        <Route path="/dashboard" element={<PrivateRoute allowedRoles={['admin', 'logistics', 'commander']}><Dashboard /></PrivateRoute>} />
-        <Route path="/purchase" element={<PrivateRoute allowedRoles={['admin']}><Purchase /></PrivateRoute>} />
-        <Route path="/assignment" element={<PrivateRoute allowedRoles={['admin', 'logistics']}><Assignment /></PrivateRoute>} />
-        <Route path="/transfer" element={<PrivateRoute allowedRoles={['admin', 'logistics']}><Transfer /></PrivateRoute>} />
-        <Route path="/logs" element={<PrivateRoute allowedRoles={['admin']}><Logs /></PrivateRoute>} />
+        <Route
+          path="/dashboard"
+          element={
+            <PrivateRoute allowedRoles={['admin', 'logistics', 'commander']}>
+              <Dashboard />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/purchase"
+          element={
+            <PrivateRoute allowedRoles={['admin']}>
+              <Purchase />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/assignment"
+          element={
+            <PrivateRoute allowedRoles={['admin', 'logistics']}>
+              <Assignment />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/transfer"
+          element={
+            <PrivateRoute allowedRoles={['admin', 'logistics']}>
+              <Transfer />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/logs"
+          element={
+            <PrivateRoute allowedRoles={['admin']}>
+              <Logs />
+            </PrivateRoute>
+          }
+        />
       </Routes>
-
-
     </>
   );
 };

@@ -1,38 +1,33 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from "react-router-dom";
+import { FaShieldAlt } from "react-icons/fa"; // military shield icon
 
-const Navbar = ({ role }) => {
-    const navigate = useNavigate();
+const Navbar = () => {
+  const navigate = useNavigate();
 
-    const logout = () => {
-        localStorage.removeItem('token');
-        navigate('/login');
-    };
+  const logout = () => {
+    localStorage.removeItem("token");
+    navigate("/login");
+  };
 
-    return (
-        <nav className="bg-blue-600 text-white px-6 py-3 flex justify-between items-center">
-            <div className="flex gap-4">
-                <Link to="/dashboard">Dashboard</Link>
+  return (
+    <nav className="bg-blue-800 text-white px-8 py-4 flex justify-between items-center shadow-lg">
+      {/* Left Side - Title with Icon */}
+      <div className="flex items-center space-x-3">
+        <FaShieldAlt className="text-yellow-400 text-2xl" />
+        <h1 className="text-2xl font-bold tracking-wide">
+          MILITARY ASSET MANAGEMENT SYSTEM
+        </h1>
+      </div>
 
-                {(role === 'admin') && <Link to="/purchase">Purchase</Link>}
-
-                {(role === 'admin' || role === 'logistics') && (
-                    <>
-                        <Link to="/transfer">Transfer</Link>
-                        <Link to="/assignment">Assignment</Link>
-                    </>
-                )}
-
-                {role === 'admin' && <Link to="/logs">Logs</Link>}
-            </div>
-
-            <button
-                onClick={logout}
-                className="bg-red-500 hover:bg-red-600 cursor-pointer px-4 py-1 rounded"
-            >
-                Logout
-            </button>
-        </nav>
-    );
+      {/* Right Side - Logout Button */}
+      <button
+        onClick={logout}
+        className="bg-red-500 hover:bg-red-600 px-5 py-2 rounded-lg text-lg font-semibold shadow"
+      >
+        Logout
+      </button>
+    </nav>
+  );
 };
 
 export default Navbar;

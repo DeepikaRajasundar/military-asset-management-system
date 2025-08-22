@@ -2,137 +2,201 @@ const express = require("express");
 const router = express.Router();
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const User = require('../models/User');
-const Inventory = require('../models/Inventory');
-const { default: mongoose } = require("mongoose");
+const mongoose = require("mongoose");
+const User = require("../models/User");
+const Inventory = require("../models/Inventory");
 
+// ✅ Helper: Generate JWT
+const generateToken = (user) => {
+  return jwt.sign(
+    { id: user._id, role: user.role, baseId: user.baseId || null },
+    process.env.JWT_SECRET,
+    { expiresIn: "1d" }
+  );
+};
 
-//create a post request
-router.post('/seed-admin', async (req, res) => {
-    const bcrypt = require('bcryptjs');
-    const hash = await bcrypt.hash('admin123', 10);
+// ✅ REGISTER ROUTE
+router.post("/register", async (req, res) => {
+  try {
+    const { name, email, password, role, baseId } = req.body;
 
-    try {
-        const user = await User.create({
-            email: 'admin@example.com',
-            passwordHash: hash,
-            role: 'admin',
-            baseId: '64edbe123abc4567890def12' // Use your base ID or leave empty for now
-        });
-
-        res.json({ message: 'Admin user created ', user });
-    } catch (err) {
-        res.status(500).json({ message: 'Error creating user', error: err.message });
+    // Basic validation
+    if (!name || !email || !password || !role) {
+      return res.status(400).json({ message: "All fields are required." });
     }
-});
-router.post('/seed-logistics', async (req, res) => {
-    const bcrypt = require('bcryptjs');
-    const hash = await bcrypt.hash('admin123', 10);
 
-    try {
-        const user = await User.create({
-            email: 'logi@example.com',
-            passwordHash: hash,
-            role: 'logistics',
-            baseId: '64edbe123abc4567890def12' // same base as admin
-        });
-
-        res.json({ message: 'Logistics user created ', user });
-    } catch (err) {
-        res.status(500).json({ message: 'Error creating logistics user', error: err.message });
+    const allowedRoles = ["admin", "logistics", "commander"];
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({ message: "Invalid role." });
     }
-});
-router.post('/seed-commander', async (req, res) => {
-    const bcrypt = require('bcryptjs');
-    const hash = await bcrypt.hash('admin123', 10);
 
-    try {
-        const user = await User.create({
-            email: 'commander@example.com',
-            passwordHash: hash,
-            role: 'commander',
-            baseId: '64edbe123abc4567890def12' // same base as others
-        });
-
-        res.json({ message: 'Commander user created ', user });
-    } catch (err) {
-        res.status(500).json({ message: 'Error creating commander user', error: err.message });
+    if (password.length < 6) {
+      return res.status(400).json({ message: "Password must be at least 6 characters." });
     }
-});
-router.post('/seed-inventory', async (req, res) => {
-    try {
-        const items = [
-            {
-                assetType: 'Rifle',
-                openingBalance: 100,
-                purchases: 30,
-                transferIn: 10,
-                transferOut: 5,
-                assigned: 25,
-                expended: 2,
-                closingBalance: 108,
-                baseId: '64edbe123abc4567890def12'
-            },
-            {
-                assetType: 'Ammo',
-                openingBalance: 200,
-                purchases: 100,
-                transferIn: 20,
-                transferOut: 10,
-                assigned: 80,
-                expended: 15,
-                closingBalance: 215,
-                baseId: '64edbe123abc4567890def12'
-            }
-        ];
 
-        await Inventory.insertMany(items);
-        res.json({ message: 'Seeded successfully!' });
-    } catch (err) {
-        res.status(500).json({ message: 'Seeding error', error: err.message });
+    const emailNorm = String(email).trim().toLowerCase();
+    const existing = await User.findOne({ email: emailNorm });
+    if (existing) {
+      return res.status(409).json({ message: "Email already registered." });
     }
+
+    // Hash password
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    // Validate baseId if provided
+    let base = null;
+    if (baseId) {
+      if (!mongoose.Types.ObjectId.isValid(baseId)) {
+        return res.status(400).json({ message: "Invalid baseId." });
+      }
+      base = baseId;
+    }
+
+    const user = await User.create({
+      name: name.trim(),
+      email: emailNorm,
+      passwordHash,
+      role,
+      baseId: base,
+    });
+
+    const token = generateToken(user);
+
+    res.status(201).json({
+      message: "Registered successfully.",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        baseId: user.baseId,
+      },
+    });
+  } catch (err) {
+    if (err?.code === 11000) {
+      return res.status(409).json({ message: "Email already registered." });
+    }
+    res.status(500).json({ message: "Registration error", error: err.message });
+  }
 });
 
+// ✅ LOGIN ROUTE
+router.post("/login", async (req, res) => {
+  const { email, password } = req.body;
 
+  try {
+    const emailTrimmed = String(email).trim().toLowerCase();
+    const user = await User.findOne({ email: emailTrimmed });
 
-router.post('/login', async (req, res) => {
-    const { email, password } = req.body;
-    console.log(req.body);
-
-    console.log("login attempt", email, password);
-
-    try {
-        //check if user exist
-        const emailTrimmed = email.trim().toLowerCase();
-        const isuserexist = await User.findOne({ email: emailTrimmed });
-        console.log("user found", isuserexist);
-
-        if (!isuserexist) {
-            return res.status(404).json({
-                message: "USer not found",
-            });
-        }
-        //compare password
-        const ismatch = await bcrypt.compare(password, isuserexist.passwordHash);
-        if (!ismatch) {
-            return res.status(401).json({
-                message: 'Invalid credentials',
-            });
-        }
-        //generate jwt toke
-        const token = jwt.sign({
-            id: isuserexist._id,
-            role: isuserexist.role,
-            baseId: isuserexist.baseId,
-
-        }, process.env.JWT_SECRET, { expiresIn: '1d' });
-        res.json({ token });
-    } catch (err) {
-        res.status(500).json({
-            message: "Login errror",
-            error: err.message
-        });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
     }
+
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
+    if (!isMatch) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    const token = generateToken(user);
+
+    res.json({
+      message: "Login successful",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        baseId: user.baseId,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Login error", error: err.message });
+  }
+});
+
+// ✅ SEED ADMIN
+router.post("/seed-admin", async (req, res) => {
+  try {
+    const hash = await bcrypt.hash("admin123", 10);
+    const user = await User.create({
+      email: "admin@example.com",
+      passwordHash: hash,
+      role: "admin",
+      baseId: "64edbe123abc4567890def12",
+    });
+    res.json({ message: "Admin user created", user });
+  } catch (err) {
+    res.status(500).json({ message: "Error creating admin user", error: err.message });
+  }
+});
+
+// ✅ SEED LOGISTICS
+router.post("/seed-logistics", async (req, res) => {
+  try {
+    const hash = await bcrypt.hash("admin123", 10);
+    const user = await User.create({
+      email: "logi@example.com",
+      passwordHash: hash,
+      role: "logistics",
+      baseId: "64edbe123abc4567890def12",
+    });
+    res.json({ message: "Logistics user created", user });
+  } catch (err) {
+    res.status(500).json({ message: "Error creating logistics user", error: err.message });
+  }
+});
+
+// ✅ SEED COMMANDER
+router.post("/seed-commander", async (req, res) => {
+  try {
+    const hash = await bcrypt.hash("admin123", 10);
+    const user = await User.create({
+      email: "commander@example.com",
+      passwordHash: hash,
+      role: "commander",
+      baseId: "64edbe123abc4567890def12",
+    });
+    res.json({ message: "Commander user created", user });
+  } catch (err) {
+    res.status(500).json({ message: "Error creating commander user", error: err.message });
+  }
+});
+
+// ✅ SEED INVENTORY
+router.post("/seed-inventory", async (req, res) => {
+  try {
+    const items = [
+      {
+        assetType: "Rifle",
+        openingBalance: 100,
+        purchases: 30,
+        transferIn: 10,
+        transferOut: 5,
+        assigned: 25,
+        expended: 2,
+        closingBalance: 108,
+        baseId: "64edbe123abc4567890def12",
+      },
+      {
+        assetType: "Ammo",
+        openingBalance: 200,
+        purchases: 100,
+        transferIn: 20,
+        transferOut: 10,
+        assigned: 80,
+        expended: 15,
+        closingBalance: 215,
+        baseId: "64edbe123abc4567890def12",
+      },
+    ];
+
+    await Inventory.insertMany(items);
+    res.json({ message: "Seeded successfully!" });
+  } catch (err) {
+    res.status(500).json({ message: "Seeding error", error: err.message });
+  }
 });
 
 module.exports = router;

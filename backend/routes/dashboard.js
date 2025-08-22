@@ -1,34 +1,19 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const Inventory = require('../models/Inventory');
-const auth = require('../middlewares/auth');
-const role = require('../middlewares/role');
 
-// GET /api/dashboard
-router.get('/', auth, role(['admin', 'commander', 'logistics']), async (req, res) => {
-    const baseId = req.user.baseId; // user's assigned base
-
-    try {
-        // Get all inventory items for the base
-        const data = await Inventory.find({ baseId });
-
-
-        const dashboard = data.map(item => ({
-            assetType: item.assetType,
-            openingBalance: item.openingBalance,
-            purchases: item.purchases,
-            transferIn: item.transferIn,
-            transferOut: item.transferOut,
-            assigned: item.assigned,
-            expended: item.expended,
-            closingBalance: item.closingBalance,
-            netMovement: item.purchases + item.transferIn - item.transferOut
-        }));
-
-        res.json({ dashboard });
-    } catch (err) {
-        res.status(500).json({ message: "Dashboard error", error: err.message });
-    }
+// Mock Dashboard Data API (You can replace with DB logic later)
+router.get("/", (req, res) => {
+    res.json({
+        purchases: 120,
+        assigned: 80,
+        expended: 40,
+        closing: 60,
+        assets: [
+            { name: "Rifles", purchased: 100, assigned: 80, expended: 10, closing: 10 },
+            { name: "Helmets", purchased: 200, assigned: 150, expended: 20, closing: 30 },
+            { name: "Ammunition", purchased: 500, assigned: 300, expended: 100, closing: 100 }
+        ]
+    });
 });
 
 module.exports = router;
